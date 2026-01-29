@@ -3,6 +3,8 @@ from pathlib import Path
 from tkinter import ttk
 from PIL import Image, ImageTk
 
+from settings import Settings
+
 
 class GUI(tk.Tk):
     def __init__(self):
@@ -11,6 +13,9 @@ class GUI(tk.Tk):
         self.geometry("1440x700+50+50")
         self.resizable(width=True, height=True)
         self.config(bg='#010101')
+
+        self.settings = Settings()
+        self.settings_data = self.settings.load_settings()
 
         self.language_var = tk.StringVar(value="Dark")
         self.app_work_var = tk.StringVar(value="open")
@@ -32,6 +37,8 @@ class GUI(tk.Tk):
         self.instruction_button = None
         self.help_img = None
         self.photo = None
+        self.target_btn = None
+        self.source_btn = None
 
         main_app_icon = self.load_image("icon.png", (400, 350))
         if main_app_icon:
@@ -42,6 +49,9 @@ class GUI(tk.Tk):
         self.central()
         self.right_side()
         self.toggle_theme()
+
+        self.protocol("WM_DELETE_WINDOW", self.on_closing)
+
 
     @staticmethod
     def place_pixel(widget, x, y, w=None, h=None):
@@ -411,7 +421,16 @@ class GUI(tk.Tk):
             self.help_img.image = chat_img
         self.place_pixel(self.help_img, 1300, 363)
 
+    def on_closing(self):
+       self.save_current_settings()
+       self.destroy()
 
-if __name__ == '__main__':
-    app = GUI()
-    app.mainloop()
+    def save_current_settings(self):
+        current_settings = {
+            "theme": self.language_var.get()
+            , "app_mode": self.app_work_var.get()
+            , "target_language": self.target_btn.get() if self.target_btn else "ua"
+            , "source_language": self.source_btn.get() if self.source_btn else "en"
+            , "hotkeys": self.current_hotkey.get() if self.current_hotkey else "<ctrl>+<alt>+c"
+        }
+        self.settings.save_settings(current_settings)
