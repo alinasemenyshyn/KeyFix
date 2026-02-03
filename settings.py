@@ -7,11 +7,12 @@ class Settings:
         self.file_path = Path(__file__).parent.parent / "data" / "settings.json"
 
         self.defaults = {
-            "theme": "Dark",
-            "app_mode": "Open",
-            "target_language": "ua",
-            "source_language": "en",
-            "hotkeys": "<ctrl>+<alt>+c"
+            "theme": "Dark"
+            , "app_mode": "Open"
+            , "target_language": "Ukrainian"
+            , "source_language": "English"
+            , "hotkeys": "<ctrl>+<alt>+c"
+            , "direction": "ENG_TO_UKR"
         }
 
     def load_settings(self):
