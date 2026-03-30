@@ -1,73 +1,49 @@
-"""
-Модуль управління налаштуваннями додатку.
-
-Відповідає за:
-- Завантаження налаштувань з JSON
-- Збереження налаштувань
-- Надання значень за замовчуванням
-"""
-
 import json
+import os
+import platform
 from pathlib import Path
 
 
 class Settings:
-    """
-    Клас для роботи з налаштуваннями додатку.
-
-    Зберігає налаштування у файл data/settings.json.
-    """
-
     def __init__(self):
-        """Ініціалізація з шляхом до файлу та значеннями за замовчуванням."""
+        system = platform.system()
 
-        # Шлях до JSON файлу з налаштуваннями
-        self.file_path = Path(__file__).parent.parent / "data" / "settings.json"
+        if system == "Windows":
+            app_data = os.getenv('APPDATA')
+            self.settings_dir = Path(app_data) / "KeyFix"
 
-        # Налаштування за замовчуванням
-        self.defaults = {
-            "theme": "Dark",  # Тема інтерфейсу (Dark/Light)
-            "app_mode": "Open",  # Режим роботи (Open/Close)
-            "target_language": "Ukrainian",  # Цільова мова
-            "source_language": "English",  # Вихідна мова
-            "hotkeys": "<ctrl>+<alt>+c",  # Комбінація гарячих клавіш
-            "direction": "ENG_TO_UKR"  # Напрямок конверсії
-        }
+        elif system == "Darwin":
+            self.settings_dir = Path.home() / "Library" / "Application Support" / "KeyFix"
+
+        else:
+            self.settings_dir = Path.home() / ".config" / "KeyFix"
+
+        self.settings_file = self.settings_dir / "settings.json"
+        self.settings_dir.mkdir(parents=True, exist_ok=True)
 
     def load_settings(self):
-        """
-        Завантажує налаштування з файлу JSON.
-
-        Returns:
-            dict: Словник з налаштуваннями (defaults + збережені)
-        """
-        # Якщо файл не існує, повертаємо значення за замовчуванням
-        if not self.file_path.exists():
-            return self.defaults
+        if not self.settings_file.exists():
+            return self.get_default_settings()
 
         try:
-            # Читання та об'єднання з defaults
-            with open(self.file_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                return {**self.defaults, **data}
-        except Exception as e:
-            print(f"Помилка читання налаштувань: {e}")
-            return self.defaults
+            with open(self.settings_file, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return self.get_default_settings()
 
-    def save_settings(self, data):
-        """
-        Зберігає налаштування у файл JSON.
+    def save_settings(self, settings_data):
+        with open(self.settings_file, "w", encoding="utf-8") as f:
+            json.dump(settings_data, f, ensure_ascii=False, indent=4)
 
-        Args:
-            data (dict): Словник з налаштуваннями для збереження
-        """
-        try:
-            # Створення директорії, якщо не існує
-            self.file_path.parent.mkdir(parents=True, exist_ok=True)
+    def get_default_settings(self):
+        return {
+            "theme": "Dark",
+            "language": "ukr",
+            "hotkeys": "ctrl+alt+c",
+            "direction": "ENG_TO_UKR",
+            "app_mode": "Open",
+            "autorun": True
+        }
 
-            # Запис у файл з форматуванням
-            with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=4)
-            print("Налаштування збережено успішно.")
-        except Exception as e:
-            print(f"Не вдалося зберегти налаштування: {e}")
+
+settings = Settings()

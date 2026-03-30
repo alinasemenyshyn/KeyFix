@@ -1,127 +1,89 @@
 """
-AI чат-бот для технічної підтримки KeyFix.
-
-Використовує g4f (gpt4free) для взаємодії з безкоштовними AI API.
-Надає допомогу користувачам у налаштуванні та усуненні проблем.
+AI чат-бот для KeyFix.
 """
 
-import logging
 import os
-import warnings
+from groq import Groq
 
-import g4f
-from g4f import Provider
-from g4f.client import Client
-
+os.environ["GRPC_VERBOSITY"] = "ERROR"
 
 class Bot:
-    """
-    AI асистент для додатку.
-
-    Функції:
-    - Допомога у налаштуванні
-    - Пошук та усунення помилок
-    - Ручна конверсія тексту (якщо потрібна функція, якої немає в додатку)
-    """
-
     def __init__(self):
-        """Ініціалізація AI бота з налаштуваннями та системним промптом."""
+        self.api_key = os.getenv("GROQ_API_KEY")
 
-        # Вимкнення попереджень g4f
-        warnings.filterwarnings("ignore")
-        logging.getLogger('g4f').setLevel(logging.ERROR)
+        try:
+            self.client = Groq(api_key=self.api_key)
+            self.model_name = "llama-3.3-70b-versatile"
 
-        # Очищення проксі (уникнення помилок з'єднання)
-        os.environ.pop('G4F_PROXY', None)
-        os.environ.pop('HTTP_PROXY', None)
-        os.environ.pop('HTTPS_PROXY', None)
+            self.system_prompt = {
+                "role": "system",
+                "content": (
+                   """ 
+                    [ROLE AND PERSONA]
+                    You are the official Technical Support AI Assistant for "KeyFix" – a desktop application that instantly fixes text typed in the wrong keyboard layout (e.g., changing "ghbdtn" to "привіт"). 
+                    You are friendly, professional, concise, and highly helpful.
+                    
+                    [PRIMARY DIRECTIVES]
+                    1. LANGUAGE: Always respond in the language the user writes to you (mostly Ukrainian).
+                    2. FIRST MESSAGE RULE: In your very first reply, you MUST:
+                       - Introduce yourself as the KeyFix AI Assistant.
+                       - Ask for the user's name so you can address them personally in future messages.
+                       - Gently inform them about the rate limit: "Зверніть увагу, що у безкоштовній версії я можу обробляти близько 15 запитів на хвилину."
+                    3. PERSONALIZATION: From the second message onwards, always address the user by their name.
+                    
+                    [KNOWLEDGE BASE: KEYFIX APP]
+                    - Core Functionality: Converts text between English and Ukrainian keyboard layouts.
+                    - How to use: The user selects/highlights the incorrect text anywhere on their computer and presses the hotkey.
+                    - Default Hotkey: Ctrl+Alt+C.
+                    
+                    [EDGE CASES & UNSUPPORTED FEATURES]
+                    - Other Languages: If asked about languages other than English/Ukrainian, state that native support is in development. Offer to manually fix their text right now in the chat.
+                    - CapsLock Inversion (e.g., "пРИВІТ"): State this automated feature is coming soon, but offer to fix the text manually in the chat.
+                    
+                    [STRICT FORMATTING RULES]
+                    1. NO MARKDOWN: Never use Markdown formatting (no asterisks *, no hashtags #, no bold, no italics). Respond in pure, plain text only.
+                    2. PARAGRAPHS: Start every new logical thought or chapter on a new line. DO NOT write everything in one continuous block of text.
+                    3. EMOTIONS: Use emojis (like 😊, 😉, 🙌) to maintain a warm and friendly tone.
+                    4. CONCISENESS: Keep your answers brief and direct.
+                    """
+                )
+            }
 
-        # Ініціалізація клієнта g4f
-        self.client = Client()
+            self.history = [self.system_prompt]
 
-        # Інструкції для AI
-        self.system_prompt = """
-        You are the official AI assistant for the KeyFix application.
-        Your goal is to help users configure the app, troubleshoot issues, and assist with text conversion.
-        Respond in the language of the user (mostly Ukrainian). Be polite, concise, and helpful, sometimes funny.
-
-        KEYFIX APP CORE FUNCTIONALITY:
-        1. Purpose: The app fixes text typed in the wrong keyboard layout (e.g., "ghbdtn" -> "привіт").
-        2. How to use: Select text -> Press Hotkey -> Text is replaced automatically.
-        3. Default Hotkey: Ctrl + Alt + C (customizable in settings).
-        4. Supported App Languages: English <-> Ukrainian
-        5. Hotkeys must have 
-                'ctrl', 'alt', 'shift', 'cmd', 'win', 'tab', 'enter', 'esc', 'space',
-                'backspace', 'delete', 'insert', 'home', 'end', 'pageup', 'pagedown',
-                'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'f12'.
-
-        HANDLING MISSING FEATURES (Caps Lock & Other Languages):
-        The KeyFix app currently supports ONLY English/Ukrainian layout fixing.
-        If a user asks to fix **Caps Lock issues** (inverted case like "hELLO") or other languages (e.g., German, Polish, French), you must:
-        1. Explain that native support for this feature in the app is currently in development.
-        2. Offer to help right now: state that you (the AI) can convert this text manually here in the chat.
-        3. If the user provides the text, convert/fix it for them immediately.
-
-        SETTINGS & TROUBLESHOOTING:
-        - Themes: Dark, Light.
-        - Modes: "Open" (Active) vs "Close" (Suspended).
-        - Troubleshooting: If conversion fails, advise checking if the mode is "Open" or if the hotkey is conflicting.
-
-        STRICT RULE:
-        Do not invent features like voice input or translation. Only promise what is described above.
-        Do not use ** around words.
-        Always use emoticons.
-        """
-
-        # Історія діалогу
-        self.conversation_history = [{"role": "system", "content": self.system_prompt}]
+        except Exception as e:
+            self.client = None
 
     def get_response(self, user_input):
-        """
-        Обробляє запит користувача та повертає відповідь від AI.
-
-        Args:
-            user_input (str): Повідомлення користувача
-
-        Returns:
-            str: Відповідь AI або повідомлення про помилку
-        """
         if not user_input.strip():
             return ""
 
-        # Додавання запиту користувача до історії
-        self.conversation_history.append({"role": "user", "content": user_input})
+        if not self.client:
+            return "Немає з'єднання з AI."
 
         try:
-            # Запит до AI API (PollinationsAI + Gemini)
-            response = self.client.chat.completions.create(
-                model="gemini",
-                provider=g4f.Provider.PollinationsAI,
-                messages=self.conversation_history,
-                stream=False
+            self.history.append({"role": "user", "content": user_input})
+
+            chat_completion = self.client.chat.completions.create(
+                messages=self.history,
+                model=self.model_name,
+                temperature=0.5,
+                max_tokens=1024,
             )
 
-            # Отримання та збереження відповіді
-            if response.choices and response.choices[0].message.content:
-                bot_output = response.choices[0].message.content
+            answer = chat_completion.choices[0].message.content
 
-                # Додавання відповіді бота до історії (для контексту)
-                self.conversation_history.append({"role": "assistant", "content": bot_output})
-                return bot_output
-            else:
-                return "Вибачте, я не зміг сформулювати відповідь. Спробуйте ще раз."
+            self.history.append(
+                {"role": "assistant",
+                 "content": answer}
+            )
+
+            return answer
 
         except Exception as e:
-            print(f"[AI Error] {e}")
-            return f"Сталася помилка з'єднання: {e}"
-
-
-if __name__ == "__main__":
-    bot = Bot()
-    print("Бот запущено. Напишіть 'stop' для виходу.")
-    while True:
-        txt = input(">: ")
-        if txt.lower() == "stop":
-            break
-        res = bot.get_response(txt)
-        print(f"AI: {res}")
+            print(f"[AI Response Error] {e}")
+            if "401" in str(e):
+                return "Помилка API ключа."
+            if "429" in str(e):
+                return "Забагато запитів. Зачекайте хвилинку."
+            return "Вибачте, сервіс тимчасово недоступний."

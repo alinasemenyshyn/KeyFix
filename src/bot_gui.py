@@ -5,7 +5,6 @@ GUI для AI чат-бота.
 - Вікно чату
 - Відправку та отримання повідомлень
 - Адаптацію до темної/світлої теми
-- Асинхронну взаємодію з AI
 """
 
 import threading
@@ -21,65 +20,45 @@ class Bot_GUI(tk.Label):
     """
     Графічний інтерфейс AI чат-бота.
 
-    Наслідується від tk.Label, щоб мати фон у вигляді зображення (хмаринка).
+    Наслідується від tk.Label, щоб мати фон у вигляді хмаринки.
     """
 
     def __init__(self, parent, width=350, height=250, bg_color="#000000", **kwargs):
-        """
-        Ініціалізація вікна чату.
-
-        Args:
-            parent: Батьківський віджет (головне вікно)
-            width: Ширина вікна
-            height: Висота вікна
-            bg_color: Колір фону (для адаптації до теми)
-        """
         super().__init__(parent, **kwargs)
 
-        # Ініціалізація AI бота
         self.ai_bot = Bot()
 
         # Параметри вікна
         self.window_width = width
         self.window_height = height
         self.bg_color = bg_color
-        self.radius = 30  # Радіус заокруглення країв
-        self.tail_size = 20  # Розмір хвоста
-        self.window_color = "#8E2DE2"  # Фіолетовий градієнт
+        self.radius = 30
+        self.tail_size = 20
+        self.window_color = "#8E2DE2"
         self.text_color = "white"
         self.photo = None
 
         self.config(borderwidth=0, highlightthickness=0, bg=self.bg_color)
 
-        # Контейнер для всього контенту (текст, кнопки, input)
         self.container = tk.Frame(self, bg=self.window_color, borderwidth=0, highlightthickness=0)
 
-        # Віджети (ініціалізуються в create_widgets)
         self.chat_area = None
         self.input_field = None
         self.send_btn = None
 
-        # Малювання вікна та створення віджетів
         self._draw_window()
         self.create_widgets()
 
     def _draw_window(self):
         """
         Малює вікно з хвостиком за допомогою PIL.
-
-        Використовує:
-        - rounded_rectangle для основної частини
-        - polygon для хвостика
-        - anti-aliasing через масштабування x3
         """
         w = self.window_width
         h = self.window_height
 
-        # Конвертація кольору tkinter в PIL RGB
         bg_rgb = self.winfo_rgb(self.bg_color)
         pil_bg_color = (bg_rgb[0] // 256, bg_rgb[1] // 256, bg_rgb[2] // 256)
 
-        # Масштабування x3 для згладжування
         scale = 3
         ws, hs = w * scale, h * scale
         r = self.radius * scale
@@ -89,14 +68,10 @@ class Bot_GUI(tk.Label):
         image = Image.new('RGB', (ws, hs), pil_bg_color)
         draw = ImageDraw.Draw(image)
 
-        # Основна хмаринка (заокруглений прямокутник)
         draw.rounded_rectangle([(0, tail), (ws, hs)], radius=r, fill=self.window_color)
-
-        # Хвостик (трикутник у правому верхньому куті)
         tail_points = [(ws - r * 3, tail), (ws - r, tail), (ws, 0)]
         draw.polygon(tail_points, fill=self.window_color)
 
-        # Зменшення до реального розміру з згладжуванням
         image = image.resize((w, h), Image.Resampling.LANCZOS)
         self.photo = ImageTk.PhotoImage(image)
         # noinspection PyTypeChecker
@@ -110,8 +85,7 @@ class Bot_GUI(tk.Label):
                              width=self.window_width - 30,
                              height=self.window_height - self.tail_size - 35)
 
-        # Header
-        header = tk.Frame(self.container, bg=self.window_color, height=40)
+        header = tk.Frame(self.container, bg=self.window_color, height=20)
         header.pack(fill=tk.X, side=tk.TOP)
         header.pack_propagate(False)
 
@@ -122,7 +96,7 @@ class Bot_GUI(tk.Label):
             fg=self.text_color,
             font=("Wendy One", 12, "bold")
         )
-        title.pack(side=tk.LEFT, pady=8)
+        title.pack(side=tk.LEFT, pady=0.5)
 
         close_btn = tk.Button(
             header,
@@ -136,7 +110,7 @@ class Bot_GUI(tk.Label):
             cursor="hand2",
             command=self.close_chat
         )
-        close_btn.pack(side=tk.RIGHT)
+        close_btn.pack(side=tk.RIGHT, pady=0.5)
 
         # Для вводу
         input_container = tk.Frame(self.container, bg=self.window_color)
@@ -155,12 +129,13 @@ class Bot_GUI(tk.Label):
         self.send_btn = tk.Button(
             input_wrapper,
             text="➤",
-            bg="#7B24C7",
-            fg=self.text_color,
+            bg="#2A2A2A",
+            fg="#8E2DE2",
             font=("Wendy One", 11, "bold"),
             borderwidth=0,
-            activebackground="#6A1FB7",
-            activeforeground=self.text_color,
+            highlightthickness=0,
+            activebackground="#2A2A2A",
+            activeforeground="#7B24C7",
             cursor="hand2",
             width=3,
             command=self.send_message
@@ -171,7 +146,7 @@ class Bot_GUI(tk.Label):
         self.input_field = tk.Entry(
             input_wrapper,
             bg="#2A2A2A",
-            fg="#8E2DE2",
+            fg="white",
             font=("Wendy One", 9),
             borderwidth=0,
             highlightthickness=0,
@@ -208,19 +183,13 @@ class Bot_GUI(tk.Label):
         if not message:
             return
 
-        # Додавання повідомлення у чат та очищення поля
         self.add_user_message(message)
         self.input_field.delete(0, tk.END)
-
-        # Запуск AI обробки у фоновому потоці
         self.process_ai_response(message)
 
     def add_user_message(self, message):
         """
         Додає повідомлення користувача у чат (з правої сторони).
-
-        Args:
-            message (str): Текст повідомлення
         """
         self.chat_area.config(state=tk.NORMAL)
         self.chat_area.insert(tk.END, "\n")
@@ -244,9 +213,6 @@ class Bot_GUI(tk.Label):
     def add_bot_message(self, message):
         """
         Додає повідомлення бота у чат (з лівої сторони).
-
-        Args:
-            message (str): Текст повідомлення
         """
         self.chat_area.config(state=tk.NORMAL)
         self.chat_area.insert(tk.END, "\n")
@@ -270,28 +236,19 @@ class Bot_GUI(tk.Label):
     def process_ai_response(self, user_message):
         """
         Обробляє запит до AI у фоновому потоці.
-
-        Args:
-            user_message (str): Повідомлення користувача
         """
 
         def run_request():
             # Отримання відповіді від AI
             ai_answer = self.ai_bot.get_response(user_message)
 
-            # Додавання відповіді у GUI (через after для безпеки потоків)
             self.after(0, lambda: self.add_bot_message(ai_answer))
 
-        # Запуск у окремому потоці, щоб не блокувати GUI
         threading.Thread(target=run_request, daemon=True).start()
 
     def update_theme(self, is_dark, new_bg_color):
         """
         Оновлює тему чату (темна/світла).
-
-        Args:
-            is_dark (bool): True якщо темна тема
-            new_bg_color (str): Новий колір фону
         """
         # Підбір кольорів залежно від теми
         if is_dark:
@@ -312,20 +269,28 @@ class Bot_GUI(tk.Label):
         # Оновлення кольорів всіх елементів
         if self.container:
             self.container.config(bg=self.window_color)
-            for mini_windows in self.container.winfo_children():
-                if isinstance(mini_windows, tk.Frame):
-                    mini_windows.config(bg=self.window_color)
-                    for subchild in mini_windows.winfo_children():
-                        if isinstance(subchild, tk.Label):
-                            subchild.config(bg=self.window_color)
-                        elif isinstance(subchild, tk.Button) and subchild == self.send_btn:
-                            pass  # Кнопка відправки залишається незмінною
-                        elif isinstance(subchild, tk.Button):
-                            subchild.config(bg=self.window_color, activebackground="#7B24C7")
 
+            # Одразу фільтруємо тільки фрейми всередині контейнера
+            for frame in (w for w in self.container.winfo_children()
+                          if isinstance(w, tk.Frame)):
+                frame.config(bg=self.window_color)
+
+                # Перебираємо віджети всередині знайденого фрейму
+                for widget in frame.winfo_children():
+                    if isinstance(widget, tk.Frame):
+                        widget.config(bg=input_bg)
+                        for w in widget.winfo_children():
+                            if isinstance(w, tk.Entry):
+                                w.config(bg=input_bg)
+                        
         # Оновлення кольорів області чату та поля вводу
         if self.chat_area:
             self.chat_area.config(bg=chat_bg)
 
+        if self.send_btn:
+            self.send_btn.config(bg="#7B24C7", fg="white")
+
         if self.input_field:
-            self.input_field.config(bg=input_bg)
+            self.input_field.config(
+                fg="white" if is_dark else "#333333"
+            )
